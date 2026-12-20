@@ -37,6 +37,7 @@ keepush() {
   M=$(cat "$kee_marker" 2>/dev/null)
   N=$(kee_rsum) || return 1
 
+  local had=0; [ -n "$M" ] && had=1
   if [ -z "$M" ]; then
     # first run: identical copies -> initialize; different -> unknown base, treat as diverged
     if [ "$L" == "$N" ]; then kee_sum "$src" > "$kee_marker"; M="$L"
@@ -56,6 +57,11 @@ keepush() {
     echo "  keepush"
     return 1
   fi
+  # nothing changed on either side: skip backup+push entirely
+  if [ "$had" == 1 ] && [ "$L" == "$M" ] && [ "$N" == "$M" ]; then
+    echo "keepush: nothing changed since last sync."
+    return 0
+  fi
   # remote moved, local didn't: nothing to lose, pull then push
   if [ "$N" != "$M" ] && [ "$L" == "$M" ]; then
     kee_get pc.kdbx || return 1
@@ -67,6 +73,7 @@ keepush() {
   kee_put "$src" pc.kdbx || return 1
   kee_put "$src" readonly.kdbx
   kee_sum "$src" > "$kee_marker"
-  kee_get pc.kdbx   # auto-pull: no-op after a clean push, so you're always current
+  # auto-pull only if remote moved during the push: checksum gate, not a blind 1.4 MB cat
+  [ "$(kee_rsum)" == "$L" ] || kee_get pc.kdbx
 }
 export -f keepush keepull kee_sum kee_rsum kee_put kee_get
