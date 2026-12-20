@@ -42,7 +42,7 @@ keepush() {
     if [ "$L" == "$N" ]; then kee_sum "$src" > "$kee_marker"; M="$L"
     else
       echo "keepush: no sync marker and local != remote — unknown base, refusing to push."
-      echo "  back up both copies, merge locally (keepassxc-cli merge -d ...), then keepush"
+      echo "  back up both copies, merge locally (keepassxc-cli merge ...), then keepush"
       return 1
     fi
   fi
@@ -51,8 +51,8 @@ keepush() {
   if [ "$L" != "$M" ] && [ "$N" != "$M" ]; then
     echo "keepush: DIVERGED — local and remote both changed since last sync. Not pushing."
     echo "  ssh ${kee_sync%%:*} 'cat ${kee_sync#*:}/pc.kdbx' > /tmp/kee-theirs.kdbx"
-    echo "  keepassxc-cli merge -d $src /tmp/kee-theirs.kdbx   # review first"
-    echo "  keepassxc-cli merge    $src /tmp/kee-theirs.kdbx   # then apply"
+    echo "  cp $src $src.pre-merge.$(date +%Y%m%d-%H%M%S)   # undo copy"
+    echo "  keepassxc-cli merge $src /tmp/kee-theirs.kdbx   # one password prompt + one tap; prints the change list"
     echo "  keepush"
     return 1
   fi
