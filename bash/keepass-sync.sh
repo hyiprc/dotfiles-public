@@ -50,9 +50,9 @@ keepush() {
   # (checked BEFORE the pull below: a pull would absorb remote and mask it)
   if [ "$L" != "$M" ] && [ "$N" != "$M" ]; then
     echo "keepush: DIVERGED — local and remote both changed since last sync. Not pushing."
-    echo "  ssh ${kee_sync%%:*} 'cat ${kee_sync#*:}/pc.kdbx' > /tmp/kee-theirs.kdbx"
+    echo "  ssh ${kee_sync%%:*} 'cat ${kee_sync#*:}/pc.kdbx' > /tmp/kee-nas.kdbx"
     echo "  cp $src $src.pre-merge.$(date +%Y%m%d-%H%M%S)   # undo copy"
-    echo "  keepassxc-cli merge $src /tmp/kee-theirs.kdbx   # one password prompt + one tap; prints the change list"
+    echo "  keepassxc-cli merge $src /tmp/kee-nas.kdbx   # one password prompt + one tap; prints the change list"
     echo "  keepush"
     return 1
   fi
