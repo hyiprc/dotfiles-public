@@ -33,5 +33,13 @@ else
   msg_ok "added vim/ to runtimepath (colorscheme)"
 fi
 
-msg_ok "done: vim config installed from $repo"
+if grep -qs 'dotfiles-public/bash/aliases.sh' "$HOME/.bashrc" 2>/dev/null; then
+  msg_warn "public bash fragment already sourced — nothing to do"
+else
+  msg_info "appending public bash source line to ~/.bashrc"
+  printf '. "$HOME/dotfiles-public/bash/aliases.sh"\n' >> "$HOME/.bashrc"
+  msg_ok "public bash aliases sourced from ~/.bashrc"
+fi
+
+msg_ok "done: dotfiles installed from $repo"
 printf 'next: open vim — :colorscheme grb256 to verify\n'
