@@ -45,7 +45,8 @@ keesync() {
   if [ ! -f "$src" ]; then
     mkdir -p "$kee_dir"
     kee_get pc.kdbx && kee_sum "$src" > "$kee_marker"
-    echo "keesync: no local db — pulled fresh from remote."
+    echo "keesync: no local db at $src — pulled fresh from remote."
+    [ -n "${KEE_LOCAL:-}" ] || echo "  vault lives elsewhere? export KEE_LOCAL=<dir> (then kee_seed_remote if it was just merged)"
     return
   fi
   L=$(kee_sum "$src") || return 1
