@@ -23,8 +23,35 @@ kee_get() { # kee_get <remote-name> — atomic pull into $kee_local
   ssh "${kee_sync%%:*}" "cat '${kee_sync#*:}/$1'" > "$kee_local.tmp" && mv "$kee_local.tmp" "$kee_local"
 }
 
+kee_merge_recipe() { # $1 = local db path
+  echo "  ssh ${kee_sync%%:*} 'cat ${kee_sync#*:}/pc.kdbx' > /tmp/kee-nas.kdbx"
+  echo "  cp $1 $1.pre-merge.$(date +%Y%m%d-%H%M%S)   # undo copy"
+  echo "  keepassxc-cli merge $1 /tmp/kee-nas.kdbx   # one password prompt + one tap; prints the change list"
+  echo "  keepush"
+}
 keepull() {
   kee_needs_sync || return 1
+  local L N M
+  L=$(kee_sum "$kee_local") || return 1
+  M=$(cat "$kee_marker" 2>/dev/null)
+  N=$(kee_rsum) || return 1
+  # never pull over unsynced local edits: they would vanish into a .pre-pull copy
+  # and the marker would then claim a synced state that lacks them
+  if [ -n "$M" ] && [ "$L" != "$M" ]; then
+    if [ "$N" != "$M" ]; then
+      echo "keepull: DIVERGED — local edits unsynced and remote moved. Not pulling."
+      kee_merge_recipe "$kee_local"
+    else
+      echo "keepull: local has unsynced edits (remote unchanged) — not pulling over them."
+      echo "  run keepush to push them, or pull anyway and re-apply from the .pre-pull copy"
+    fi
+    return 1
+  fi
+  if [ -z "$M" ] && [ "$L" != "$N" ]; then
+    echo "keepull: no sync marker and local != remote — unknown base, refusing to pull over local."
+    kee_merge_recipe "$kee_local"
+    return 1
+  fi
   # local undo before overwrite: edits survive a mistaken pull
   [ -f "$kee_local" ] && cp -a "$kee_local" "$kee_local.pre-pull.$(date +%Y%m%d-%H%M%S)"
   kee_get pc.kdbx && kee_sum "$kee_local" > "$kee_marker"
@@ -51,10 +78,7 @@ keepush() {
   # (checked BEFORE the pull below: a pull would absorb remote and mask it)
   if [ "$L" != "$M" ] && [ "$N" != "$M" ]; then
     echo "keepush: DIVERGED — local and remote both changed since last sync. Not pushing."
-    echo "  ssh ${kee_sync%%:*} 'cat ${kee_sync#*:}/pc.kdbx' > /tmp/kee-nas.kdbx"
-    echo "  cp $src $src.pre-merge.$(date +%Y%m%d-%H%M%S)   # undo copy"
-    echo "  keepassxc-cli merge $src /tmp/kee-nas.kdbx   # one password prompt + one tap; prints the change list"
-    echo "  keepush"
+    kee_merge_recipe "$src"
     return 1
   fi
   # nothing changed on either side: skip backup+push entirely
