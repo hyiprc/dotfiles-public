@@ -26,6 +26,11 @@ kee_get() { # kee_get <remote-name> — atomic pull into $kee_local
   ssh "${kee_remote%%:*}" "cat '${kee_remote#*:}/$1'" > "$kee_local.tmp" && mv "$kee_local.tmp" "$kee_local"
 }
 
+kee_seed_remote() { # new machine, local is already the merge result: seed marker
+  mkdir -p "$kee_dir"
+  ssh "${kee_remote%%:*}" "sha1sum ${kee_remote#*:}/pc.kdbx" | cut -d' ' -f1 > "$kee_marker"
+  echo "keesync: marker seeded from remote — run keepush to push the local copy."
+}
 kee_merge_recipe() { # $1 = local db path
   echo "  ssh ${kee_remote%%:*} 'cat ${kee_remote#*:}/pc.kdbx' > /tmp/kee-nas.kdbx"
   echo "  cp $1 $1.pre-merge.$(date +%Y%m%d-%H%M%S)   # undo copy"
@@ -38,6 +43,7 @@ keesync() {
   h="${kee_remote%%:*}" d="${kee_remote#*:}"
   # no local db: nothing to lose, nothing to push — pull fresh
   if [ ! -f "$src" ]; then
+    mkdir -p "$kee_dir"
     kee_get pc.kdbx && kee_sum "$src" > "$kee_marker"
     echo "keesync: no local db — pulled fresh from remote."
     return
@@ -50,6 +56,7 @@ keesync() {
   if [ -z "$M" ] && [ "$L" != "$N" ]; then
     echo "keesync: no sync marker and local != remote — unknown base, refusing."
     kee_merge_recipe "$src"
+    echo "  kee_seed_remote   # new machine post-merge: seed marker from remote, then keepush"
     return 1
   fi
   # first run, identical copies: initialize, mirror readonly, done
@@ -94,4 +101,4 @@ keesync() {
 }
 keepush() { keesync; }
 keepull() { keesync; }
-if [ -n "${BASH_VERSION:-}" ]; then export -f keesync keepush keepull kee_sum kee_rsum kee_put kee_get; fi
+if [ -n "${BASH_VERSION:-}" ]; then export -f keesync keepush keepull kee_seed_remote kee_sum kee_rsum kee_put kee_get; fi
