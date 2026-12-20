@@ -5,26 +5,29 @@
 # Marker guard: .kee-synced holds the checksum of the last-synced state, so
 # keepush can tell ahead (local-only edits) from behind (remote-only changes)
 # from diverged (both) — fail closed on divergence.
-# Set KEE_SYNC=host:/path/to/keepass-dir (machine-local, private fragment).
-# Override kee_sync/kee_local/kee_marker to test against a scratch remote.
-kee_sync="${KEE_SYNC:-}"
-kee_needs_sync() { [ -n "$kee_sync" ] && return 0
-  echo "${FUNCNAME[1]:-${FUNCNAME[0]}}: KEE_SYNC not set — e.g. export KEE_SYNC='host:/path/to/keepass-dir'"
+# Set KEE_REMOTE=host:/path/to/keepass-dir and KEE_LOCAL=<local dir> (the dir
+# holding pc.kdbx + .kee-synced; default ~/Documents/keepass). Machine-local.
+# Override kee_remote/kee_local/kee_marker to test against a scratch remote.
+kee_remote="${KEE_REMOTE:-}"
+kee_needs_sync() { [ -n "$kee_remote" ] && return 0
+  echo "${FUNCNAME[1]:-${FUNCNAME[0]}}: KEE_REMOTE not set — e.g. export KEE_REMOTE='host:/path/to/keepass-dir'"
+  echo "  (KEE_LOCAL=<dir> for a non-default local vault dir)"
   return 1; }
-kee_local="$HOME/Documents/keepass/pc.kdbx"
-kee_marker="$HOME/Documents/keepass/.kee-synced"
+kee_dir="${KEE_LOCAL:-$HOME/Documents/keepass}"
+kee_local="$kee_dir/pc.kdbx"
+kee_marker="$kee_dir/.kee-synced"
 kee_sum() { shasum "$1" | cut -d' ' -f1; }   # shasum not sha1sum: macOS ships no sha1sum
-kee_rsum() { ssh "${kee_sync%%:*}" "sha1sum ${kee_sync#*:}/pc.kdbx" | cut -d' ' -f1; }
+kee_rsum() { ssh "${kee_remote%%:*}" "sha1sum ${kee_remote#*:}/pc.kdbx" | cut -d' ' -f1; }
 
 kee_put() { # kee_put <local> <remote-name> — atomic push (tmp + mv)
-  ssh "${kee_sync%%:*}" "cat > '${kee_sync#*:}/$2.tmp' && mv '${kee_sync#*:}/$2.tmp' '${kee_sync#*:}/$2'" < "$1"
+  ssh "${kee_remote%%:*}" "cat > '${kee_remote#*:}/$2.tmp' && mv '${kee_remote#*:}/$2.tmp' '${kee_remote#*:}/$2'" < "$1"
 }
 kee_get() { # kee_get <remote-name> — atomic pull into $kee_local
-  ssh "${kee_sync%%:*}" "cat '${kee_sync#*:}/$1'" > "$kee_local.tmp" && mv "$kee_local.tmp" "$kee_local"
+  ssh "${kee_remote%%:*}" "cat '${kee_remote#*:}/$1'" > "$kee_local.tmp" && mv "$kee_local.tmp" "$kee_local"
 }
 
 kee_merge_recipe() { # $1 = local db path
-  echo "  ssh ${kee_sync%%:*} 'cat ${kee_sync#*:}/pc.kdbx' > /tmp/kee-nas.kdbx"
+  echo "  ssh ${kee_remote%%:*} 'cat ${kee_remote#*:}/pc.kdbx' > /tmp/kee-nas.kdbx"
   echo "  cp $1 $1.pre-merge.$(date +%Y%m%d-%H%M%S)   # undo copy"
   echo "  keepassxc-cli merge $1 /tmp/kee-nas.kdbx   # one password prompt + one tap; prints the change list"
   echo "  keepush"
@@ -32,7 +35,7 @@ kee_merge_recipe() { # $1 = local db path
 keesync() {
   kee_needs_sync || return 1
   local src="$kee_local" L N M h d rs
-  h="${kee_sync%%:*}" d="${kee_sync#*:}"
+  h="${kee_remote%%:*}" d="${kee_remote#*:}"
   # no local db: nothing to lose, nothing to push — pull fresh
   if [ ! -f "$src" ]; then
     kee_get pc.kdbx && kee_sum "$src" > "$kee_marker"

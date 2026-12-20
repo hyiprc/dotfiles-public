@@ -3,6 +3,7 @@
 set -euo pipefail
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 rc="$HOME/.bashrc"; case "$SHELL" in */zsh) rc="$HOME/.zshrc";; esac
+case "$(uname)" in Darwin) rc="$HOME/.bash_profile";; esac
 
 # msg library (console-style skill): TTY = dynamic in-flight line erased by the
 # next msg_*; results/warnings persistent. Non-TTY: plain lines, no escapes.
