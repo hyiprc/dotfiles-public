@@ -55,6 +55,11 @@ keesync() {
   # unknown base: never overwrite either side
   if [ -z "$M" ] && [ "$L" != "$N" ]; then
     echo "keesync: no sync marker and local != remote — unknown base, refusing."
+    if [ -t 0 ]; then
+      printf '  new machine post-merge (local is authoritative)? seed from remote [y/N]: '
+      read -r ans
+      case "$ans" in [yY]*) kee_seed_remote; keepush; return ;; esac
+    fi
     kee_merge_recipe "$src"
     echo "  kee_seed_remote   # new machine post-merge: seed marker from remote, then keepush"
     return 1
