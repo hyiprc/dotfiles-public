@@ -13,7 +13,7 @@ kee_needs_sync() { [ -n "$kee_sync" ] && return 0
   return 1; }
 kee_local="$HOME/Documents/keepass/pc.kdbx"
 kee_marker="$HOME/Documents/keepass/.kee-synced"
-kee_sum() { sha1sum "$1" | cut -d' ' -f1; }
+kee_sum() { shasum "$1" | cut -d' ' -f1; }   # shasum not sha1sum: macOS ships no sha1sum
 kee_rsum() { ssh "${kee_sync%%:*}" "sha1sum ${kee_sync#*:}/pc.kdbx" | cut -d' ' -f1; }
 
 kee_put() { # kee_put <local> <remote-name> — atomic push (tmp + mv)
@@ -91,4 +91,4 @@ keesync() {
 }
 keepush() { keesync; }
 keepull() { keesync; }
-export -f keesync keepush keepull kee_sum kee_rsum kee_put kee_get
+if [ -n "${BASH_VERSION:-}" ]; then export -f keesync keepush keepull kee_sum kee_rsum kee_put kee_get; fi

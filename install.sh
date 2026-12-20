@@ -2,6 +2,7 @@
 # public dotfiles installer: vim config for a new machine. Idempotent, safe to re-run.
 set -euo pipefail
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+rc="$HOME/.bashrc"; case "$SHELL" in */zsh) rc="$HOME/.zshrc";; esac
 
 # msg library (console-style skill): TTY = dynamic in-flight line erased by the
 # next msg_*; results/warnings persistent. Non-TTY: plain lines, no escapes.
@@ -34,11 +35,11 @@ else
 fi
 
 for frag in bash/aliases.sh bash/keepass-sync.sh; do
-  if grep -qs "dotfiles-public/$frag" "$HOME/.bashrc" 2>/dev/null; then
+  if grep -qs "dotfiles-public/$frag" "$rc" 2>/dev/null; then
     msg_warn "$frag already sourced — nothing to do"
   else
     msg_info "appending $frag source line to ~/.bashrc"
-    printf '. "$HOME/dotfiles-public/%s"\n' "$frag" >> "$HOME/.bashrc"
+    printf '. "$HOME/dotfiles-public/%s"\n' "$frag" >> "$rc"
     msg_ok "appended $frag"
   fi
 done
