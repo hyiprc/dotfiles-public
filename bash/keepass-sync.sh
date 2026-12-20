@@ -31,6 +31,10 @@ kee_merge_recipe() { # $1 = local db path
 }
 keepull() {
   kee_needs_sync || return 1
+  if [ ! -f "$kee_local" ]; then
+    kee_get pc.kdbx && kee_sum "$kee_local" > "$kee_marker"
+    return
+  fi
   local L N M
   L=$(kee_sum "$kee_local") || return 1
   M=$(cat "$kee_marker" 2>/dev/null)
@@ -42,8 +46,9 @@ keepull() {
       echo "keepull: DIVERGED — local edits unsynced and remote moved. Not pulling."
       kee_merge_recipe "$kee_local"
     else
-      echo "keepull: local has unsynced edits (remote unchanged) — not pulling over them."
-      echo "  run keepush to push them, or pull anyway and re-apply from the .pre-pull copy"
+      echo "keepull: local has unsynced edits (remote unchanged) — pushing instead of pulling."
+      keepush
+      return
     fi
     return 1
   fi
@@ -60,6 +65,7 @@ keepull() {
 keepush() {
   kee_needs_sync || return 1
   local src="$kee_local" L N M
+  [ -f "$src" ] || { echo "keepush: local db missing at $src — nothing to push."; return 1; }
   L=$(kee_sum "$src") || return 1
   M=$(cat "$kee_marker" 2>/dev/null)
   N=$(kee_rsum) || return 1
@@ -83,6 +89,12 @@ keepush() {
   fi
   # nothing changed on either side: skip backup+push entirely
   if [ "$had" == 1 ] && [ "$L" == "$M" ] && [ "$N" == "$M" ]; then
+    local rs; rs=$(ssh "${kee_sync%%:*}" "sha1sum ${kee_sync#*:}/readonly.kdbx 2>/dev/null" | cut -d' ' -f1)
+    if [ "$rs" != "$L" ]; then
+      echo "keepush: readonly mirror stale (failed push?) — re-pushing."
+      kee_put "$src" readonly.kdbx
+      return 0
+    fi
     echo "keepush: nothing changed since last sync."
     return 0
   fi
@@ -95,8 +107,8 @@ keepush() {
   local h="${kee_sync%%:*}" d="${kee_sync#*:}"
   ssh "$h" "mkdir -p '$d/backup' && cp '$d/pc.kdbx' '$d/backup/$USER-$HOSTNAME-$(date +%Y%m%d-%H%M%S).kdbx'" || return 1
   kee_put "$src" pc.kdbx || return 1
+  kee_sum "$src" > "$kee_marker"   # marker right after pc push: readonly lag can't poison the guard
   kee_put "$src" readonly.kdbx
-  kee_sum "$src" > "$kee_marker"
   # auto-pull only if remote moved during the push: checksum gate, not a blind 1.4 MB cat
   [ "$(kee_rsum)" == "$L" ] || kee_get pc.kdbx
 }
