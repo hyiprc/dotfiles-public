@@ -1,11 +1,37 @@
-#!/bin/sh
-# link this repo into your home: vimrc + (later) rc fragment. idempotent.
-set -e
-D=$(cd "$(dirname "$0")" && pwd)
-if [ -e ~/.vimrc ] && [ ! -L ~/.vimrc ]; then cp -a ~/.vimrc ~/.vimrc.pre-dotfiles.$(date +%s); fi
-printf "set runtimepath^=%s/vim\nsource %s/vimrc\n" "$D" "$D" > ~/.vimrc
-for rc in ~/.bashrc ~/.zshrc; do
-  [ -f "$rc" ] || continue
-  grep -qF "dotfiles-public/bash/rc.sh" "$rc" || printf '\n[ -f %s/bash/rc.sh ] && . %s/bash/rc.sh\n' "$D" "$D" >> "$rc"
-done
-echo "installed: ~/.vimrc -> $D/vimrc, rc source line added"
+#!/usr/bin/env bash
+# public dotfiles installer: vim config for a new machine. Idempotent, safe to re-run.
+set -euo pipefail
+repo="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+# msg library (console-style skill): TTY = dynamic in-flight line erased by the
+# next msg_*; results/warnings persistent. Non-TTY: plain lines, no escapes.
+GN=$'\e[32m'; YW=$'\e[33m'; RD=$'\e[31m'; CL=$'\e[0m'
+msg_info()  { if [ -t 1 ]; then printf '\r\033[K%s… %s' "$YW" "$1"; else printf '… %s\n' "$1"; fi; }
+msg_ok()    { if [ -t 1 ]; then printf '\r\033[K%s✔ %s%s\n' "$GN" "$1" "$CL"; else printf '✔ %s\n' "$1"; fi; }
+msg_warn()  { if [ -t 1 ]; then printf '\r\033[K%sℹ %s%s\n' "$YW" "$1" "$CL"; else printf 'ℹ %s\n' "$1"; fi; }
+msg_error() { if [ -t 1 ]; then printf '\r\033[K%s✘ %s%s\n' "$RD" "$1" "$CL" >&2; else printf '✘ %s\n' "$1" >&2; fi; }
+
+if [ "$(id -u)" -eq 0 ]; then
+  msg_error "run as a normal user, not root"
+  exit 1
+fi
+
+if grep -qs 'dotfiles-public/vimrc' "$HOME/.vimrc" 2>/dev/null; then
+  msg_warn "~/.vimrc already sources this repo — nothing to do"
+else
+  msg_info "installing vimrc source line"
+  cp "$HOME/.vimrc" "$HOME/.vimrc.pre-install" 2>/dev/null || true
+  printf 'source %s/vimrc\n' "$repo" >> "$HOME/.vimrc"
+  msg_ok "appended vimrc source line to ~/.vimrc"
+fi
+
+if grep -qs "runtimepath^=$repo/vim" "$HOME/.vimrc" 2>/dev/null; then
+  msg_warn "runtimepath already set — nothing to do"
+else
+  msg_info "adding vim/ to runtimepath"
+  printf 'set runtimepath^=%s/vim\n' "$repo" >> "$HOME/.vimrc"
+  msg_ok "added vim/ to runtimepath (colorscheme)"
+fi
+
+msg_ok "done: vim config installed from $repo"
+printf 'next: open vim — :colorscheme grb256 to verify\n'
