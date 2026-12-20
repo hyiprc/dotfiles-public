@@ -3,8 +3,9 @@
 `vimrc` — the author's vim config (utf-8, 79-col wrap, list formatting, indent
 folding). The grb256 colorscheme is optional (`silent!`).
 
-`bash/keepass-sync.sh` — keepush/keepull: ssh-cat transport + `.kee-synced` marker guard,
-fail-closed on divergence. Needs `KEE_SYNC=host:/path` set machine-local.
+`bash/keepass-sync.sh` — one `keesync` core (ssh-cat transport + `.kee-synced` marker guard,
+fail-closed on divergence); `keepush`/`keepull` are thin wrappers so old muscle memory works.
+Needs `KEE_SYNC=host:/path` set machine-local.
 
 `bash/aliases.sh` — generic shell aliases (ls, git, tmux, python style tools),
 guarded env bootstrap (go/nvm/deno/uv/cuda skipped where absent), and ffmpeg
