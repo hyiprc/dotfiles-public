@@ -11,7 +11,7 @@ alias alert='notify-send --urgency=low -i "$([ $? = 0 ] && echo terminal || echo
 
 alias ta="tmux attach -t"
 alias tn="tmux new -s"
-alias ssh-keygen="ssh-keygen -t ed25519 -a 200 -f ./id_ed25519"
+alias ssh-keygen="ssh-keygen -t ecdsa -b 384 -f ./id_ecdsa_p384"
 
 # git
 alias gb="git branch -vva"
@@ -32,6 +32,7 @@ alias isort="isort -l 79 -m 3 --tc --fgw 0 --up -n --profile black"
 alias flake8="flake8 --max-line-length 79 --select B,C,E,F,W,T4 --extend-ignore E203,E501,W503,E266,E402 --max-complexity 18"
 
 export EDITOR="vim"
+export PI_BLACKHOLE_STATUSBAR='off'
 export GPG_TTY=$(tty)
 export PATH="$HOME/bin:$PATH"
 
